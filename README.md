@@ -24,9 +24,9 @@
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="./assets/activity-overview-dark.svg" />
-    <source media="(prefers-color-scheme: light)" srcset="./assets/activity-overview-light.svg" />
-    <img alt="Contributions and Activity Overview" src="./assets/activity-overview-dark.svg" width="100%" />
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/404NOTFOUND-1/404NOTFOUND-1/main/assets/activity-overview-dark.svg" />
+    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/404NOTFOUND-1/404NOTFOUND-1/main/assets/activity-overview-light.svg" />
+    <img alt="Contributions and Activity Overview" src="https://raw.githubusercontent.com/404NOTFOUND-1/404NOTFOUND-1/main/assets/activity-overview-light.svg" width="100%" />
   </picture>
 </p>
 
@@ -43,9 +43,9 @@
   <br />
   <p align="center">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="./profile-3d-contrib/profile-night-green.svg" />
-      <source media="(prefers-color-scheme: light)" srcset="./profile-3d-contrib/profile-green.svg" />
-      <img alt="3D Contribution Graph" src="./profile-3d-contrib/profile-night-green.svg" width="100%" />
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/404NOTFOUND-1/404NOTFOUND-1/main/profile-3d-contrib/profile-night-green.svg" />
+      <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/404NOTFOUND-1/404NOTFOUND-1/main/profile-3d-contrib/profile-green.svg" />
+      <img alt="3D Contribution Graph" src="https://raw.githubusercontent.com/404NOTFOUND-1/404NOTFOUND-1/main/profile-3d-contrib/profile-green.svg" width="100%" />
     </picture>
   </p>
 </details>
