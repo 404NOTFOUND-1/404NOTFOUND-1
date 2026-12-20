@@ -24,17 +24,11 @@
 
 <p align="center">
   <picture>
+    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/404NOTFOUND-1/404NOTFOUND-1/main/assets/activity-overview-mobile-dark.svg" />
+    <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/404NOTFOUND-1/404NOTFOUND-1/main/assets/activity-overview-mobile-light.svg" />
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/404NOTFOUND-1/404NOTFOUND-1/main/assets/activity-overview-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/404NOTFOUND-1/404NOTFOUND-1/main/assets/activity-overview-light.svg" />
     <img alt="Contributions and Activity Overview" src="https://raw.githubusercontent.com/404NOTFOUND-1/404NOTFOUND-1/main/assets/activity-overview-light.svg" width="100%" />
-  </picture>
-</p>
-
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/404NOTFOUND-1/404NOTFOUND-1/output/github-contribution-grid-snake-dark.svg" />
-    <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/404NOTFOUND-1/404NOTFOUND-1/output/github-contribution-grid-snake.svg" />
-    <img alt="GitHub Contribution Grid Snake" src="https://raw.githubusercontent.com/404NOTFOUND-1/404NOTFOUND-1/output/github-contribution-grid-snake-dark.svg" width="100%" />
   </picture>
 </p>
 

@@ -760,6 +760,339 @@ def render_svg(data: dict[str, Any], theme_name: str) -> str:
 '''
 
 
+def render_mobile_svg(data: dict[str, Any], theme_name: str) -> str:
+    """Render a compact 420px-wide vertical GitHub Primer card tailored for mobile viewports."""
+    t = THEMES[theme_name]
+    width = 420
+    weeks = data["weeks"][-25:]
+
+    box_x = 1
+    box_y = 48
+    box_w = width - 2
+
+    grid_x = 52
+    grid_y = 82
+    cell = 11
+    gap = 3
+    step = cell + gap
+
+    # Month labels
+    month_svg: list[str] = []
+    last_month = None
+    last_label_x = -100
+    for wi, week in enumerate(weeks):
+        if not week:
+            continue
+        first_date = dt.date.fromisoformat(week[0]["date"])
+        month_to_label = None
+        for d in week:
+            dd = dt.date.fromisoformat(d["date"])
+            if dd.day == 1:
+                month_to_label = dd.month
+                break
+        if wi == 0 and month_to_label is None:
+            month_to_label = first_date.month
+        if month_to_label is not None and month_to_label != last_month:
+            lx = grid_x + wi * step
+            if lx - last_label_x >= 32:
+                month_svg.append(
+                    f'<text x="{lx}" y="{grid_y - 8}" class="label-muted">{MONTH_NAMES[month_to_label - 1]}</text>'
+                )
+                last_label_x = lx
+                last_month = month_to_label
+
+    # Day labels
+    day_labels_svg: list[str] = []
+    for row_idx, label in ((1, "Mon"), (3, "Wed"), (5, "Fri")):
+        ly = grid_y + row_idx * step + 9
+        day_labels_svg.append(
+            f'<text x="{grid_x - 8}" y="{ly}" text-anchor="end" class="label-muted">{label}</text>'
+        )
+
+    # Heatmap cells (recent ~6 months)
+    cells_svg: list[str] = []
+    for wi, week in enumerate(weeks):
+        cx_cell = grid_x + wi * step
+        for di, day in enumerate(week):
+            cy_cell = grid_y + di * step
+            lvl = max(0, min(4, int(day.get("level", 0))))
+            fill = t["levels"][lvl]
+            cells_svg.append(
+                f'<rect x="{cx_cell}" y="{cy_cell}" width="{cell}" height="{cell}" rx="2" ry="2" '
+                f'fill="{fill}" stroke="{t["cell_border"]}" stroke-width="1">'
+                f'<title>{html.escape(day["date"])}: level {lvl}</title></rect>'
+            )
+
+    # Heatmap footer & right-aligned legend
+    legend_y = grid_y + 7 * step + 10
+    grid_right_x = grid_x + max(0, len(weeks) - 1) * step + cell
+    legend_box_start = grid_right_x - 32 - 5 * 14 + 4
+    legend_svg = [
+        f'<text x="{legend_box_start - 6}" y="{legend_y + 9}" text-anchor="end" class="label-subtle">Less</text>'
+    ]
+    for i, color in enumerate(t["levels"]):
+        lx = legend_box_start + i * 14
+        legend_svg.append(
+            f'<rect x="{lx}" y="{legend_y}" width="10" height="10" rx="2" ry="2" '
+            f'fill="{color}" stroke="{t["cell_border"]}" stroke-width="1"/>'
+        )
+    legend_svg.append(
+        f'<text x="{grid_right_x}" y="{legend_y + 9}" text-anchor="end" class="label-subtle">More</text>'
+    )
+
+    split1_y = legend_y + 24
+    left_x = 20
+    right_x = width - 20
+
+    contributed = data.get("contributed_repos", [])
+    top_repos = contributed[:3]
+    extra_count = max(0, len(contributed) - len(top_repos))
+
+    contrib_lines_svg: list[str] = []
+    if top_repos:
+        tokens: list[tuple[str, bool]] = [("Contributed to ", False)]
+        for i, repo_nwo in enumerate(top_repos):
+            tokens.append((repo_nwo, True))
+            if i < len(top_repos) - 1:
+                tokens.append((", ", False))
+        if extra_count > 0:
+            noun_repo = "repository" if extra_count == 1 else "repositories"
+            tokens.append((f" and {extra_count} other {noun_repo}", False))
+
+        wrapped_lines: list[list[tuple[str, bool]]] = []
+        cur_line: list[tuple[str, bool]] = []
+        cur_w = 0
+        max_line_w = 48
+        for text_seg, is_link in tokens:
+            seg_w = display_width(text_seg)
+            if cur_line and cur_w + seg_w > max_line_w and text_seg.strip() != ",":
+                wrapped_lines.append(cur_line)
+                cleaned = text_seg.lstrip()
+                cur_line = [(cleaned, is_link)]
+                cur_w = display_width(cleaned)
+            else:
+                cur_line.append((text_seg, is_link))
+                cur_w += seg_w
+        if cur_line:
+            wrapped_lines.append(cur_line)
+
+        shown_lines = wrapped_lines[:4]
+        for li, line_segs in enumerate(shown_lines):
+            tspans = []
+            for seg_text, is_link in line_segs:
+                escaped = html.escape(seg_text)
+                if is_link:
+                    tspans.append(f'<tspan class="link-text">{escaped}</tspan>')
+                else:
+                    tspans.append(escaped)
+            contrib_lines_svg.append(
+                f'<text x="{left_x + 22}" y="{split1_y + 51 + li * 18}" class="body-muted">{"".join(tspans)}</text>'
+            )
+        last_contrib_y = split1_y + 51 + (len(shown_lines) - 1) * 18
+    else:
+        contrib_lines_svg.append(
+            f'<text x="{left_x + 22}" y="{split1_y + 51}" class="body-muted">No recent public repository contributions</text>'
+        )
+        last_contrib_y = split1_y + 51
+
+    # Recent commit history timeline
+    timeline_top = last_contrib_y + 28
+    recent_commits = data.get("recent_commits", [])[:4]
+    timeline_svg: list[str] = [
+        f'<text x="{left_x}" y="{timeline_top}" class="section-sub">Recent commit history</text>'
+    ]
+    if recent_commits:
+        line_start_y = timeline_top + 22
+        row_step = 25
+        line_end_y = line_start_y + (len(recent_commits) - 1) * row_step
+        if len(recent_commits) > 1:
+            timeline_svg.append(
+                f'<line x1="{left_x + 5}" y1="{line_start_y}" x2="{left_x + 5}" y2="{line_end_y}" '
+                f'stroke="{t["divider"]}" stroke-width="1.5"/>'
+            )
+        for idx, c in enumerate(recent_commits):
+            ry = line_start_y + idx * row_step
+            repo_short = truncate_display(c["repo"], 15)
+            msg_budget = max(14, 42 - display_width(repo_short) - 3)
+            msg_short = truncate_display(c["message"], msg_budget)
+            date_short = c["date"][5:] if len(c["date"]) == 10 else c["date"]
+            timeline_svg.append(
+                f'<circle cx="{left_x + 5}" cy="{ry - 4}" r="3.5" fill="{t["accent"]}" '
+                f'stroke="{t["bg"]}" stroke-width="1.5"/>'
+            )
+            timeline_svg.append(
+                f'<text x="{left_x + 17}" y="{ry}" class="commit-row">'
+                f'<tspan class="link-text">{html.escape(repo_short)}</tspan>'
+                f'<tspan class="label-subtle"> · </tspan>'
+                f'<tspan class="commit-msg">{html.escape(msg_short)}</tspan>'
+                f'</text>'
+            )
+            timeline_svg.append(
+                f'<text x="{right_x}" y="{ry}" text-anchor="end" class="label-subtle">{html.escape(date_short)}</text>'
+            )
+        split2_y = line_end_y + 20
+    else:
+        timeline_svg.append(
+            f'<text x="{left_x}" y="{timeline_top + 22}" class="body-muted">Push commits to populate recent activity.</text>'
+        )
+        split2_y = timeline_top + 42
+
+    # Bottom section: 4-axis green Activity Overview chart (centered full width)
+    pct = compute_percentages(data["breakdown"])
+    cx = width // 2
+    cy = split2_y + 98
+    axis_r = 56
+
+    def axis_len(p: int) -> float:
+        if p <= 0:
+            return 0.0
+        return 12.0 + (axis_r - 16.0) * (p / 100.0)
+
+    r_top = axis_len(pct["reviews"])
+    r_right = axis_len(pct["issues"])
+    r_bottom = axis_len(pct["pull_requests"])
+    r_left = axis_len(pct["commits"])
+
+    pt_top = (cx, cy - r_top)
+    pt_right = (cx + r_right, cy)
+    pt_bottom = (cx, cy + r_bottom)
+    pt_left = (cx - r_left, cy)
+
+    non_zero_axes = sum(1 for v in pct.values() if v > 0)
+    chart_svg: list[str] = [
+        f'<line x1="{cx}" y1="{cy - axis_r}" x2="{cx}" y2="{cy + axis_r}" stroke="{t["accent_stroke"]}" stroke-width="2" stroke-linecap="round"/>',
+        f'<line x1="{cx - axis_r}" y1="{cy}" x2="{cx + axis_r}" y2="{cy}" stroke="{t["accent_stroke"]}" stroke-width="2" stroke-linecap="round"/>',
+    ]
+
+    if non_zero_axes >= 2:
+        pts_str = " ".join(f"{x:.1f},{y:.1f}" for x, y in (pt_top, pt_right, pt_bottom, pt_left))
+        chart_svg.append(
+            f'<polygon points="{pts_str}" fill="{t["accent_fill"]}" fill-opacity="0.32" '
+            f'stroke="{t["accent"]}" stroke-width="1.8"/>'
+        )
+    elif non_zero_axes == 1:
+        active_pt = next(
+            pt
+            for pt, val in (
+                (pt_top, pct["reviews"]),
+                (pt_right, pct["issues"]),
+                (pt_bottom, pct["pull_requests"]),
+                (pt_left, pct["commits"]),
+            )
+            if val > 0
+        )
+        chart_svg.append(
+            f'<line x1="{cx}" y1="{cy}" x2="{active_pt[0]:.1f}" y2="{active_pt[1]:.1f}" '
+            f'stroke="{t["accent"]}" stroke-width="4" stroke-linecap="round"/>'
+        )
+
+    chart_svg.append(
+        f'<circle cx="{cx}" cy="{cy}" r="3.5" fill="{t["bg"]}" stroke="{t["accent"]}" stroke-width="2"/>'
+    )
+
+    for (px, py), val in (
+        (pt_top, pct["reviews"]),
+        (pt_right, pct["issues"]),
+        (pt_bottom, pct["pull_requests"]),
+        (pt_left, pct["commits"]),
+    ):
+        if val > 0:
+            chart_svg.append(
+                f'<circle cx="{px:.1f}" cy="{py:.1f}" r="4.5" fill="{t["accent"]}" '
+                f'stroke="{t["dot_ring"]}" stroke-width="2"/>'
+            )
+
+    if pct["reviews"] > 0:
+        chart_svg.append(f'<text x="{cx}" y="{cy - axis_r - 24}" text-anchor="middle" class="axis-pct">{pct["reviews"]}%</text>')
+    chart_svg.append(f'<text x="{cx}" y="{cy - axis_r - 10}" text-anchor="middle" class="axis-label">Code review</text>')
+
+    chart_svg.append(f'<text x="{cx}" y="{cy + axis_r + 18}" text-anchor="middle" class="axis-label">Pull requests</text>')
+    if pct["pull_requests"] > 0:
+        chart_svg.append(f'<text x="{cx}" y="{cy + axis_r + 33}" text-anchor="middle" class="axis-pct">{pct["pull_requests"]}%</text>')
+
+    if pct["commits"] > 0:
+        chart_svg.append(f'<text x="{cx - axis_r - 12}" y="{cy - 3}" text-anchor="end" class="axis-pct">{pct["commits"]}%</text>')
+        chart_svg.append(f'<text x="{cx - axis_r - 12}" y="{cy + 13}" text-anchor="end" class="axis-label">Commits</text>')
+    else:
+        chart_svg.append(f'<text x="{cx - axis_r - 12}" y="{cy + 4}" text-anchor="end" class="axis-label">Commits</text>')
+
+    if pct["issues"] > 0:
+        chart_svg.append(f'<text x="{cx + axis_r + 12}" y="{cy - 3}" text-anchor="start" class="axis-pct">{pct["issues"]}%</text>')
+        chart_svg.append(f'<text x="{cx + axis_r + 12}" y="{cy + 13}" text-anchor="start" class="axis-label">Issues</text>')
+    else:
+        chart_svg.append(f'<text x="{cx + axis_r + 12}" y="{cy + 4}" text-anchor="start" class="axis-label">Issues</text>')
+
+    box_bottom = split2_y + (206 if pct["pull_requests"] > 0 else 194)
+    height = box_bottom + 2
+    box_h = box_bottom - box_y
+
+    total_str = f'{data["total_contributions"]:,}'
+    noun = "contribution" if data["total_contributions"] == 1 else "contributions"
+    header_left = f"{total_str} {noun} in the last year"
+    header_right = f'{data["active_days"]} active days · Updated {data["updated_at"]}'
+    bottom_left_note = f'Last 6 months · {data["public_repos"]} public repos'
+
+    repo_icon = (
+        f'<g transform="translate({left_x}, {split1_y + 39}) scale(0.95)">'
+        f'<path fill="{t["fg_muted"]}" fill-rule="evenodd" '
+        f'd="M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25h3.5a.25.25 0 0 1 .25.25v3.25a.25.25 0 0 1-.4.2l-1.45-1.087a.249.249 0 0 0-.3 0L5.4 15.7a.25.25 0 0 1-.4-.2Z"/>'
+        f'</g>'
+    )
+
+    return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-label="{html.escape(header_left)}">
+  <title>{html.escape(header_left)} - {html.escape(data["username"])}</title>
+  <style>
+    text {{
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
+    }}
+    .header-title {{ font-size: 16px; font-weight: 600; fill: {t["fg_default"]}; }}
+    .header-meta {{ font-size: 12px; font-weight: 400; fill: {t["fg_muted"]}; }}
+    .section-title {{ font-size: 14px; font-weight: 600; fill: {t["fg_default"]}; }}
+    .section-sub {{ font-size: 12.5px; font-weight: 600; fill: {t["fg_muted"]}; }}
+    .label-muted {{ font-size: 11px; fill: {t["fg_muted"]}; }}
+    .label-subtle {{ font-size: 11px; fill: {t["fg_subtle"]}; }}
+    .body-muted {{ font-size: 12.5px; fill: {t["fg_muted"]}; }}
+    .link-text {{ fill: {t["link"]}; font-weight: 500; }}
+    .commit-row {{ font-size: 12px; fill: {t["fg_default"]}; }}
+    .commit-msg {{ fill: {t["fg_default"]}; }}
+    .axis-label {{ font-size: 12.5px; fill: {t["fg_muted"]}; }}
+    .axis-pct {{ font-size: 12.5px; font-weight: 600; fill: {t["fg_default"]}; }}
+  </style>
+
+  <!-- Outer header matching GitHub profile (stacked for mobile) -->
+  <text x="2" y="20" class="header-title">{html.escape(header_left)}</text>
+  <text x="2" y="38" class="header-meta">{html.escape(header_right)}</text>
+
+  <!-- Main GitHub Primer card -->
+  <rect x="{box_x}" y="{box_y}" width="{box_w}" height="{box_h}" rx="6" ry="6" fill="{t["bg"]}" stroke="{t["border"]}" stroke-width="1"/>
+
+  <!-- Contribution heatmap (last 6 months) -->
+  {"".join(month_svg)}
+  {"".join(day_labels_svg)}
+  {"".join(cells_svg)}
+
+  <!-- Heatmap footer -->
+  <text x="{left_x}" y="{legend_y + 9}" class="label-subtle">{html.escape(bottom_left_note)}</text>
+  {"".join(legend_svg)}
+
+  <!-- Horizontal divider 1 -->
+  <line x1="{box_x}" y1="{split1_y}" x2="{box_x + box_w}" y2="{split1_y}" stroke="{t["divider"]}" stroke-width="1"/>
+
+  <!-- Activity overview & recent commit history -->
+  <text x="{left_x}" y="{split1_y + 26}" class="section-title">Activity overview</text>
+  {repo_icon}
+  {"".join(contrib_lines_svg)}
+  {"".join(timeline_svg)}
+
+  <!-- Horizontal divider 2 -->
+  <line x1="{box_x}" y1="{split2_y}" x2="{box_x + box_w}" y2="{split2_y}" stroke="{t["divider"]}" stroke-width="1"/>
+
+  <!-- 4-axis green activity chart -->
+  {"".join(chart_svg)}
+</svg>
+'''
+
+
 def main() -> int:
     OUT_DIR.mkdir(parents=True, exist_ok=True)
     if TOKEN:
@@ -779,6 +1112,11 @@ def main() -> int:
         out_path = OUT_DIR / f"activity-overview-{theme_name}.svg"
         out_path.write_text(svg, encoding="utf-8")
         print(f"[ok] wrote {out_path} ({len(svg)} bytes, mode={mode})")
+
+        mobile_svg = render_mobile_svg(data, theme_name)
+        mobile_path = OUT_DIR / f"activity-overview-mobile-{theme_name}.svg"
+        mobile_path.write_text(mobile_svg, encoding="utf-8")
+        print(f"[ok] wrote {mobile_path} ({len(mobile_svg)} bytes, mode={mode})")
     return 0
 
 
