@@ -760,9 +760,10 @@ def render_svg(data: dict[str, Any], theme_name: str) -> str:
 '''
 
 
-def render_mobile_svg(data: dict[str, Any], theme_name: str) -> str:
-    """Render a compact 420px-wide vertical GitHub Primer card tailored for mobile viewports."""
-    t = THEMES[theme_name]
+def render_mobile_svg(data: dict[str, Any]) -> str:
+    """Render a compact 420px-wide vertical GitHub Primer card with built-in light/dark CSS media query."""
+    light = THEMES["light"]
+    dark = THEMES["dark"]
     width = 420
     weeks = data["weeks"][-25:]
 
@@ -816,10 +817,9 @@ def render_mobile_svg(data: dict[str, Any], theme_name: str) -> str:
         for di, day in enumerate(week):
             cy_cell = grid_y + di * step
             lvl = max(0, min(4, int(day.get("level", 0))))
-            fill = t["levels"][lvl]
             cells_svg.append(
                 f'<rect x="{cx_cell}" y="{cy_cell}" width="{cell}" height="{cell}" rx="2" ry="2" '
-                f'fill="{fill}" stroke="{t["cell_border"]}" stroke-width="1">'
+                f'class="cell lvl-{lvl}">'
                 f'<title>{html.escape(day["date"])}: level {lvl}</title></rect>'
             )
 
@@ -830,11 +830,10 @@ def render_mobile_svg(data: dict[str, Any], theme_name: str) -> str:
     legend_svg = [
         f'<text x="{legend_box_start - 6}" y="{legend_y + 9}" text-anchor="end" class="label-subtle">Less</text>'
     ]
-    for i, color in enumerate(t["levels"]):
+    for i in range(5):
         lx = legend_box_start + i * 14
         legend_svg.append(
-            f'<rect x="{lx}" y="{legend_y}" width="10" height="10" rx="2" ry="2" '
-            f'fill="{color}" stroke="{t["cell_border"]}" stroke-width="1"/>'
+            f'<rect x="{lx}" y="{legend_y}" width="10" height="10" rx="2" ry="2" class="cell lvl-{i}"/>'
         )
     legend_svg.append(
         f'<text x="{grid_right_x}" y="{legend_y + 9}" text-anchor="end" class="label-subtle">More</text>'
@@ -907,8 +906,7 @@ def render_mobile_svg(data: dict[str, Any], theme_name: str) -> str:
         line_end_y = line_start_y + (len(recent_commits) - 1) * row_step
         if len(recent_commits) > 1:
             timeline_svg.append(
-                f'<line x1="{left_x + 5}" y1="{line_start_y}" x2="{left_x + 5}" y2="{line_end_y}" '
-                f'stroke="{t["divider"]}" stroke-width="1.5"/>'
+                f'<line x1="{left_x + 5}" y1="{line_start_y}" x2="{left_x + 5}" y2="{line_end_y}" class="timeline-line"/>'
             )
         for idx, c in enumerate(recent_commits):
             ry = line_start_y + idx * row_step
@@ -917,8 +915,7 @@ def render_mobile_svg(data: dict[str, Any], theme_name: str) -> str:
             msg_short = truncate_display(c["message"], msg_budget)
             date_short = c["date"][5:] if len(c["date"]) == 10 else c["date"]
             timeline_svg.append(
-                f'<circle cx="{left_x + 5}" cy="{ry - 4}" r="3.5" fill="{t["accent"]}" '
-                f'stroke="{t["bg"]}" stroke-width="1.5"/>'
+                f'<circle cx="{left_x + 5}" cy="{ry - 4}" r="3.5" class="commit-dot"/>'
             )
             timeline_svg.append(
                 f'<text x="{left_x + 17}" y="{ry}" class="commit-row">'
@@ -960,16 +957,13 @@ def render_mobile_svg(data: dict[str, Any], theme_name: str) -> str:
 
     non_zero_axes = sum(1 for v in pct.values() if v > 0)
     chart_svg: list[str] = [
-        f'<line x1="{cx}" y1="{cy - axis_r}" x2="{cx}" y2="{cy + axis_r}" stroke="{t["accent_stroke"]}" stroke-width="2" stroke-linecap="round"/>',
-        f'<line x1="{cx - axis_r}" y1="{cy}" x2="{cx + axis_r}" y2="{cy}" stroke="{t["accent_stroke"]}" stroke-width="2" stroke-linecap="round"/>',
+        f'<line x1="{cx}" y1="{cy - axis_r}" x2="{cx}" y2="{cy + axis_r}" class="axis-line"/>',
+        f'<line x1="{cx - axis_r}" y1="{cy}" x2="{cx + axis_r}" y2="{cy}" class="axis-line"/>',
     ]
 
     if non_zero_axes >= 2:
         pts_str = " ".join(f"{x:.1f},{y:.1f}" for x, y in (pt_top, pt_right, pt_bottom, pt_left))
-        chart_svg.append(
-            f'<polygon points="{pts_str}" fill="{t["accent_fill"]}" fill-opacity="0.32" '
-            f'stroke="{t["accent"]}" stroke-width="1.8"/>'
-        )
+        chart_svg.append(f'<polygon points="{pts_str}" class="axis-poly"/>')
     elif non_zero_axes == 1:
         active_pt = next(
             pt
@@ -982,13 +976,10 @@ def render_mobile_svg(data: dict[str, Any], theme_name: str) -> str:
             if val > 0
         )
         chart_svg.append(
-            f'<line x1="{cx}" y1="{cy}" x2="{active_pt[0]:.1f}" y2="{active_pt[1]:.1f}" '
-            f'stroke="{t["accent"]}" stroke-width="4" stroke-linecap="round"/>'
+            f'<line x1="{cx}" y1="{cy}" x2="{active_pt[0]:.1f}" y2="{active_pt[1]:.1f}" class="axis-bar"/>'
         )
 
-    chart_svg.append(
-        f'<circle cx="{cx}" cy="{cy}" r="3.5" fill="{t["bg"]}" stroke="{t["accent"]}" stroke-width="2"/>'
-    )
+    chart_svg.append(f'<circle cx="{cx}" cy="{cy}" r="3.5" class="axis-center"/>')
 
     for (px, py), val in (
         (pt_top, pct["reviews"]),
@@ -997,10 +988,7 @@ def render_mobile_svg(data: dict[str, Any], theme_name: str) -> str:
         (pt_left, pct["commits"]),
     ):
         if val > 0:
-            chart_svg.append(
-                f'<circle cx="{px:.1f}" cy="{py:.1f}" r="4.5" fill="{t["accent"]}" '
-                f'stroke="{t["dot_ring"]}" stroke-width="2"/>'
-            )
+            chart_svg.append(f'<circle cx="{px:.1f}" cy="{py:.1f}" r="4.5" class="axis-point"/>')
 
     if pct["reviews"] > 0:
         chart_svg.append(f'<text x="{cx}" y="{cy - axis_r - 24}" text-anchor="middle" class="axis-pct">{pct["reviews"]}%</text>')
@@ -1034,7 +1022,7 @@ def render_mobile_svg(data: dict[str, Any], theme_name: str) -> str:
 
     repo_icon = (
         f'<g transform="translate({left_x}, {split1_y + 39}) scale(0.95)">'
-        f'<path fill="{t["fg_muted"]}" fill-rule="evenodd" '
+        f'<path class="repo-icon" fill-rule="evenodd" '
         f'd="M2 2.5A2.5 2.5 0 0 1 4.5 0h8.75a.75.75 0 0 1 .75.75v12.5a.75.75 0 0 1-.75.75h-2.5a.75.75 0 0 1 0-1.5h1.75v-2h-8a1 1 0 0 0-.714 1.7.75.75 0 1 1-1.072 1.05A2.495 2.495 0 0 1 2 11.5Zm10.5-1h-8a1 1 0 0 0-1 1v6.708A2.486 2.486 0 0 1 4.5 9h8ZM5 12.25a.25.25 0 0 1 .25-.25h3.5a.25.25 0 0 1 .25.25v3.25a.25.25 0 0 1-.4.2l-1.45-1.087a.249.249 0 0 0-.3 0L5.4 15.7a.25.25 0 0 1-.4-.2Z"/>'
         f'</g>'
     )
@@ -1042,21 +1030,77 @@ def render_mobile_svg(data: dict[str, Any], theme_name: str) -> str:
     return f'''<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height}" viewBox="0 0 {width} {height}" role="img" aria-label="{html.escape(header_left)}">
   <title>{html.escape(header_left)} - {html.escape(data["username"])}</title>
   <style>
+    :root {{
+      --bg: {light["bg"]};
+      --border: {light["border"]};
+      --divider: {light["divider"]};
+      --fg-default: {light["fg_default"]};
+      --fg-muted: {light["fg_muted"]};
+      --fg-subtle: {light["fg_subtle"]};
+      --link: {light["link"]};
+      --accent: {light["accent"]};
+      --accent-stroke: {light["accent_stroke"]};
+      --accent-fill: {light["accent_fill"]};
+      --dot-ring: {light["dot_ring"]};
+      --cell-border: {light["cell_border"]};
+      --lvl-0: {light["levels"][0]};
+      --lvl-1: {light["levels"][1]};
+      --lvl-2: {light["levels"][2]};
+      --lvl-3: {light["levels"][3]};
+      --lvl-4: {light["levels"][4]};
+    }}
+    @media (prefers-color-scheme: dark) {{
+      :root {{
+        --bg: {dark["bg"]};
+        --border: {dark["border"]};
+        --divider: {dark["divider"]};
+        --fg-default: {dark["fg_default"]};
+        --fg-muted: {dark["fg_muted"]};
+        --fg-subtle: {dark["fg_subtle"]};
+        --link: {dark["link"]};
+        --accent: {dark["accent"]};
+        --accent-stroke: {dark["accent_stroke"]};
+        --accent-fill: {dark["accent_fill"]};
+        --dot-ring: {dark["dot_ring"]};
+        --cell-border: {dark["cell_border"]};
+        --lvl-0: {dark["levels"][0]};
+        --lvl-1: {dark["levels"][1]};
+        --lvl-2: {dark["levels"][2]};
+        --lvl-3: {dark["levels"][3]};
+        --lvl-4: {dark["levels"][4]};
+      }}
+    }}
     text {{
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans", Helvetica, Arial, sans-serif;
     }}
-    .header-title {{ font-size: 16px; font-weight: 600; fill: {t["fg_default"]}; }}
-    .header-meta {{ font-size: 12px; font-weight: 400; fill: {t["fg_muted"]}; }}
-    .section-title {{ font-size: 14px; font-weight: 600; fill: {t["fg_default"]}; }}
-    .section-sub {{ font-size: 12.5px; font-weight: 600; fill: {t["fg_muted"]}; }}
-    .label-muted {{ font-size: 11px; fill: {t["fg_muted"]}; }}
-    .label-subtle {{ font-size: 11px; fill: {t["fg_subtle"]}; }}
-    .body-muted {{ font-size: 12.5px; fill: {t["fg_muted"]}; }}
-    .link-text {{ fill: {t["link"]}; font-weight: 500; }}
-    .commit-row {{ font-size: 12px; fill: {t["fg_default"]}; }}
-    .commit-msg {{ fill: {t["fg_default"]}; }}
-    .axis-label {{ font-size: 12.5px; fill: {t["fg_muted"]}; }}
-    .axis-pct {{ font-size: 12.5px; font-weight: 600; fill: {t["fg_default"]}; }}
+    .card-bg {{ fill: var(--bg); stroke: var(--border); stroke-width: 1; }}
+    .divider {{ stroke: var(--divider); stroke-width: 1; }}
+    .timeline-line {{ stroke: var(--divider); stroke-width: 1.5; }}
+    .commit-dot {{ fill: var(--accent); stroke: var(--bg); stroke-width: 1.5; }}
+    .repo-icon {{ fill: var(--fg-muted); }}
+    .cell {{ stroke: var(--cell-border); stroke-width: 1; }}
+    .lvl-0 {{ fill: var(--lvl-0); }}
+    .lvl-1 {{ fill: var(--lvl-1); }}
+    .lvl-2 {{ fill: var(--lvl-2); }}
+    .lvl-3 {{ fill: var(--lvl-3); }}
+    .lvl-4 {{ fill: var(--lvl-4); }}
+    .axis-line {{ stroke: var(--accent-stroke); stroke-width: 2; stroke-linecap: round; }}
+    .axis-poly {{ fill: var(--accent-fill); fill-opacity: 0.32; stroke: var(--accent); stroke-width: 1.8; }}
+    .axis-bar {{ stroke: var(--accent); stroke-width: 4; stroke-linecap: round; }}
+    .axis-center {{ fill: var(--bg); stroke: var(--accent); stroke-width: 2; }}
+    .axis-point {{ fill: var(--accent); stroke: var(--dot-ring); stroke-width: 2; }}
+    .header-title {{ font-size: 16px; font-weight: 600; fill: var(--fg-default); }}
+    .header-meta {{ font-size: 12px; font-weight: 400; fill: var(--fg-muted); }}
+    .section-title {{ font-size: 14px; font-weight: 600; fill: var(--fg-default); }}
+    .section-sub {{ font-size: 12.5px; font-weight: 600; fill: var(--fg-muted); }}
+    .label-muted {{ font-size: 11px; fill: var(--fg-muted); }}
+    .label-subtle {{ font-size: 11px; fill: var(--fg-subtle); }}
+    .body-muted {{ font-size: 12.5px; fill: var(--fg-muted); }}
+    .link-text {{ fill: var(--link); font-weight: 500; }}
+    .commit-row {{ font-size: 12px; fill: var(--fg-default); }}
+    .commit-msg {{ fill: var(--fg-default); }}
+    .axis-label {{ font-size: 12.5px; fill: var(--fg-muted); }}
+    .axis-pct {{ font-size: 12.5px; font-weight: 600; fill: var(--fg-default); }}
   </style>
 
   <!-- Outer header matching GitHub profile (stacked for mobile) -->
@@ -1064,7 +1108,7 @@ def render_mobile_svg(data: dict[str, Any], theme_name: str) -> str:
   <text x="2" y="38" class="header-meta">{html.escape(header_right)}</text>
 
   <!-- Main GitHub Primer card -->
-  <rect x="{box_x}" y="{box_y}" width="{box_w}" height="{box_h}" rx="6" ry="6" fill="{t["bg"]}" stroke="{t["border"]}" stroke-width="1"/>
+  <rect x="{box_x}" y="{box_y}" width="{box_w}" height="{box_h}" rx="6" ry="6" class="card-bg"/>
 
   <!-- Contribution heatmap (last 6 months) -->
   {"".join(month_svg)}
@@ -1076,7 +1120,7 @@ def render_mobile_svg(data: dict[str, Any], theme_name: str) -> str:
   {"".join(legend_svg)}
 
   <!-- Horizontal divider 1 -->
-  <line x1="{box_x}" y1="{split1_y}" x2="{box_x + box_w}" y2="{split1_y}" stroke="{t["divider"]}" stroke-width="1"/>
+  <line x1="{box_x}" y1="{split1_y}" x2="{box_x + box_w}" y2="{split1_y}" class="divider"/>
 
   <!-- Activity overview & recent commit history -->
   <text x="{left_x}" y="{split1_y + 26}" class="section-title">Activity overview</text>
@@ -1085,7 +1129,7 @@ def render_mobile_svg(data: dict[str, Any], theme_name: str) -> str:
   {"".join(timeline_svg)}
 
   <!-- Horizontal divider 2 -->
-  <line x1="{box_x}" y1="{split2_y}" x2="{box_x + box_w}" y2="{split2_y}" stroke="{t["divider"]}" stroke-width="1"/>
+  <line x1="{box_x}" y1="{split2_y}" x2="{box_x + box_w}" y2="{split2_y}" class="divider"/>
 
   <!-- 4-axis green activity chart -->
   {"".join(chart_svg)}
@@ -1113,10 +1157,10 @@ def main() -> int:
         out_path.write_text(svg, encoding="utf-8")
         print(f"[ok] wrote {out_path} ({len(svg)} bytes, mode={mode})")
 
-        mobile_svg = render_mobile_svg(data, theme_name)
-        mobile_path = OUT_DIR / f"activity-overview-mobile-{theme_name}.svg"
-        mobile_path.write_text(mobile_svg, encoding="utf-8")
-        print(f"[ok] wrote {mobile_path} ({len(mobile_svg)} bytes, mode={mode})")
+    mobile_svg = render_mobile_svg(data)
+    mobile_path = OUT_DIR / "activity-overview-mobile.svg"
+    mobile_path.write_text(mobile_svg, encoding="utf-8")
+    print(f"[ok] wrote {mobile_path} ({len(mobile_svg)} bytes, mode={mode})")
     return 0
 
 

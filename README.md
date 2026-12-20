@@ -24,8 +24,7 @@
 
 <p align="center">
   <picture>
-    <source media="(max-width: 600px) and (prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/404NOTFOUND-1/404NOTFOUND-1/main/assets/activity-overview-mobile-dark.svg" />
-    <source media="(max-width: 600px) and (prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/404NOTFOUND-1/404NOTFOUND-1/main/assets/activity-overview-mobile-light.svg" />
+    <source media="(max-width: 540px)" srcset="https://raw.githubusercontent.com/404NOTFOUND-1/404NOTFOUND-1/main/assets/activity-overview-mobile.svg" />
     <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/404NOTFOUND-1/404NOTFOUND-1/main/assets/activity-overview-dark.svg" />
     <source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/404NOTFOUND-1/404NOTFOUND-1/main/assets/activity-overview-light.svg" />
     <img alt="Contributions and Activity Overview" src="https://raw.githubusercontent.com/404NOTFOUND-1/404NOTFOUND-1/main/assets/activity-overview-light.svg" width="100%" />
